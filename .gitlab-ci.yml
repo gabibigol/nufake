@@ -1,0 +1,18 @@
+stages:
+  - build
+
+build-ipa:
+  stage: build
+  tags:
+    - macos-14
+  script:
+    - xcodebuild -project DarkAfter.xcodeproj -target DarkAfter -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+    - test -d build/Build/Products/Release-iphoneos/DarkAfter.app || ls -R build/Build/Products
+    - mkdir -p ipa/Payload
+    - cp -R build/Build/Products/Release-iphoneos/DarkAfter.app ipa/Payload/
+    - cd ipa && zip -r ../DarkAfter.ipa Payload && cd ..
+    - ls -lh DarkAfter.ipa
+  artifacts:
+    paths:
+      - DarkAfter.ipa
+    expire_in: 1 week
