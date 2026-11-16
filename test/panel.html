@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DARKAFTER · painel</title>
+<style>
+  body{background:#0b0f14;color:#39ff88;font-family:ui-monospace,Consolas,monospace;padding:16px;margin:0}
+  h1{font-size:16px;letter-spacing:2px;margin:0 0 10px}
+  input{background:#111;color:#39ff88;border:1px solid #39ff8844;padding:8px;width:340px;font-family:inherit;font-size:13px}
+  button{background:#111;color:#39ff88;border:1px solid #39ff8844;padding:8px 14px;cursor:pointer;font-family:inherit;margin-left:6px}
+  button:hover{background:#1a2b1f}
+  pre{background:#000;border:1px solid #39ff8822;padding:12px;white-space:pre-wrap;font-size:13px;line-height:1.5}
+  .st{color:#8aa;font-size:12px;margin-left:10px}
+  .box{border:1px solid #39ff8833;border-radius:8px;padding:10px;margin-top:10px}
+  a{color:#39ff88}
+  .hint{color:#8aa;font-size:11px;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>&#9673; DARKAFTER &middot; PAINEL REMOTO</h1>
+<div class="box">
+  <input id="url" placeholder="ws://IP_DO_CELULAR:9777">
+  <button onclick="go()">CONECTAR</button>
+  <span id="st" class="st"></span>
+</div>
+<div class="box"><pre id="out">// aguardando telemetria…</pre></div>
+<div class="box"><span id="map"></span>
+  <div class="hint">dica: o IP do celular aparece na aba Painel do app.</div>
+</div>
+<script>
+let ws;
+function go(){
+  const u = document.getElementById('url').value.trim();
+  if(!u) return;
+  if(ws){ try{ ws.close(); }catch(e){} }
+  ws = new WebSocket(u);
+  document.getElementById('st').textContent = 'abrindo…';
+  ws.onopen  = () => document.getElementById('st').textContent = '● conectado';
+  ws.onclose = () => document.getElementById('st').textContent = '○ desconectado';
+  ws.onerror = () => document.getElementById('st').textContent = '✖ erro';
+  ws.onmessage = e => {
+    try {
+      const d = JSON.parse(e.data);
+      const el = document.getElementById('out');
+      const bat = (d.bateria >= 0 ? d.bateria + '%' : '?') + (d.carregando ? ' ⚡' : '');
+      const hasPos = Math.abs(d.lat) <= 900;
+      el.textContent =
+        'hora do tel : ' + new Date(d.t * 1000).toLocaleTimeString() + '\n' +
+        'bateria     : ' + bat + '\n' +
+        'posicao     : ' + (hasPos ? d.lat.toFixed(6) + ', ' + d.lon.toFixed(6) : 'n/d') + '\n' +
+        'ios         : ' + d.ios + '\n' +
+        'uptime      : ' + d.up_h.toFixed(1) + ' h\n\n' +
+        'ultimos eventos:\n' + ((d.eventos && d.eventos.length) ? d.eventos.join('\n') : '—');
+      document.getElementById('map').innerHTML = hasPos
+        ? '<a href="https://maps.google.com/?q=' + d.lat + ',' + d.lon + '" target="_blank">abrir no mapa ↗</a>'
+        : '';
+    } catch(err) {}
+  };
+}
+document.getElementById('url').addEventListener('keydown', e => { if(e.key === 'Enter') go(); });
+</script>
+</body>
+</html>

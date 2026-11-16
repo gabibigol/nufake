@@ -1,0 +1,46 @@
+name: build-ipa
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Release (sem assinatura)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project DarkAfter.xcodeproj \
+            -target DarkAfter \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tail -n 80
+
+      - name: Empacotar IPA (Payload/)
+        run: |
+          APP="build/Build/Products/Release-iphoneos/DarkAfter.app"
+          if [ ! -d "$APP" ]; then
+            echo "=== app nao gerado, lista de produtos: ==="
+            ls -R build/Build/Products 2>/dev/null || true
+            exit 1
+          fi
+          mkdir -p ipa/Payload
+          cp -R "$APP" ipa/Payload/
+          cd ipa
+          zip -r ../DarkAfter.ipa Payload
+          cd ..
+          ls -lh DarkAfter.ipa
+
+      - name: Upload artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: DarkAfter.ipa
+          path: DarkAfter.ipa
