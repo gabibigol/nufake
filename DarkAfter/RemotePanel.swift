@@ -66,13 +66,13 @@ final class WSServer: NSObject, ObservableObject {
 
     private func accept(_ conn: NWConnection) {
         let opts = NWProtocolWebSocket.Options()
-        conn.startQueue(using: .main)
         conn.stateUpdateHandler = { [weak self] st in
             if st == .failed || st == .cancelled {
                 self?.drop(conn)
             }
         }
-        conn.start(modifiers: [opts], using: .main)
+        conn.parameters.protocolList.append(opts)
+        conn.start(queue: .main)
         conns.append(conn)
         clients = conns.count
         AppModel.shared.log("painel: cliente conectado (total \(clients))")
@@ -85,9 +85,9 @@ final class WSServer: NSObject, ObservableObject {
     }
 
     private func receiveLoop(_ conn: NWConnection) {
-        conn.receive(contentWithCompletionHandler: { [weak self, weak conn] data, _, isComplete, err in
+        conn.receiveMessage { [weak self, weak conn] data, _, isComplete, err in
             guard let self = self, let conn = conn else { return }
-            if case .success(let d?) = data, let s = String(data: d, encoding: .utf8) {
+            if let d = data, let s = String(data: d, encoding: .utf8) {
                 AppModel.shared.log("painel <- \(String(s.prefix(80)))")
             }
             if !isComplete && err == nil {
@@ -95,7 +95,7 @@ final class WSServer: NSObject, ObservableObject {
             } else {
                 self.drop(conn)
             }
-        })
+        }
     }
 
     func broadcast() {
@@ -114,8 +114,7 @@ final class WSServer: NSObject, ObservableObject {
         guard let data = try? JSONSerialization.data(withJSONObject: obj) else { return }
         lastSent = String(data: data, encoding: .utf8) ?? ""
         for c in conns {
-            c.send(.content(data, completesEntireMessage: true),
-                   completion: .contentProcessed { _ in })
+            c.send(content: data, contentContext: .finalMessage, completion: .idempotent)
         }
     }
 }
