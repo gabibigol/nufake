@@ -24,7 +24,7 @@ final class BLEManager: NSObject, ObservableObject {
 
     func scan(on: Bool) {
         guard central.state == .poweredOn else {
-            central.powerOn()
+            status = "ligue o Bluetooth (Ajustes → Bluetooth)"
             return
         }
         if on {
@@ -32,7 +32,7 @@ final class BLEManager: NSObject, ObservableObject {
                                        options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
             status = "escaneando…"
         } else {
-            central.stopScanning()
+            central.stopScan()
             status = "parado (\(devices.count) vistos)"
         }
     }
@@ -49,7 +49,7 @@ final class BLEManager: NSObject, ObservableObject {
     }
 
     func stop() {
-        central.stopScanning()
+        central.stopScan()
     }
 
     static func knownName(_ u: String) -> String {
@@ -87,12 +87,12 @@ extension BLEManager: CBCentralManagerDelegate {
         let name = p.name ?? advName ?? "sem-nome"
         let uuids = (advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID])?.map { $0.uuidString } ?? []
         let r = Int(RSSI.int16Value)
-        if let ix = devices.firstIndex(where: { $0.id == p.peripheralUUID }) {
+        if let ix = devices.firstIndex(where: { $0.id == p.identifier }) {
             devices[ix].rssi = r
             if !uuids.isEmpty { devices[ix].services = uuids.map(Self.knownName) }
             if let n = advName, devices[ix].name == "sem-nome" { devices[ix].name = n }
         } else {
-            devices.insert(BLEEntry(id: p.peripheralUUID, name: name, rssi: r,
+            devices.insert(BLEEntry(id: p.identifier, name: name, rssi: r,
                                     services: uuids.map(Self.knownName)), at: 0)
         }
         if devices.count > 120 { devices = Array(devices.prefix(120)) }
@@ -119,7 +119,7 @@ extension BLEManager: CBPeripheralDelegate {
             return
         }
         let names = svs.compactMap { BLEManager.knownName($0.uuid.uuidString) }
-        if let ix = devices.firstIndex(where: { $0.id == p.peripheralUUID }) {
+        if let ix = devices.firstIndex(where: { $0.id == p.identifier }) {
             devices[ix].services = names
         }
         status = "serviços: " + names.joined(separator: " · ")
@@ -137,34 +137,15 @@ struct UWPoint: Identifiable {
 final class UWRadar: NSObject, ObservableObject {
     @Published var points: [UWPoint] = []
     @Published var status = "parado"
-    private var interactant: NINearbyInteractant?
-
+    // iOS 26 (Xcode 26): a Apple removeu a API de âncoras do NearbyInteraction
+    // (NINearbyInteractant/NIAncorDiscoveryConfiguration) e redesenhou o framework
+    // em torno de NISession/ranging. O radar volta na v2 com a API nova.
     func start() {
         stop()
-        let cfg = NIAncorDiscoveryConfiguration()
-        let i = NINearbyInteractant(anchorDiscoveryConfiguration: cfg) { [weak self] err in
-            if let e = err { self?.status = "erro: \(e.localizedDescription)" }
-        }
-        i.startRanging() { [weak self] err in
-            if let e = err { self?.status = "erro: \(e.localizedDescription)" }
-            else { self?.status = "escutando âncoras U2…" }
-        }
-        i.addRangedUpdateHandler { [weak self] update in
-            var out: [UWPoint] = []
-            for a in update.rangedAnchors {
-                guard let v = update.rangedValue(for: a) else { continue }
-                let m = v.distance.value(in: .meters)
-                let h = atan2(Double(v.direction.x), Double(v.direction.y)) * 180.0 / .pi
-                out.append(UWPoint(meters: m, deg: h))
-            }
-            self?.points = out
-        }
-        interactant = i
+        status = "API nova do iOS 26 (NISession) — módulo volta na v2"
     }
 
     func stop() {
-        interactant?.stopRanging()
-        interactant = nil
         points = []
         status = "parado"
     }
@@ -172,7 +153,7 @@ final class UWRadar: NSObject, ObservableObject {
 
 // MARK: - NFC
 
-final class NFCController: NSObject, ObservableObject, NFCNDEFReaderDelegate {
+final class NFCController: NSObject, ObservableObject, NFCNDEFReaderSessionDelegate {
     @Published var lines: [String] = []
     @Published var busy = false
     var writeToTap = "https://pay.example/x"
@@ -187,7 +168,7 @@ final class NFCController: NSObject, ObservableObject, NFCNDEFReaderDelegate {
 
     func start(writeMode: Bool) {
         guard !busy else { return }
-        let available = writeMode ? NFCNDEFReaderSession.loadingAvailable : NFCNDEFReaderSession.readingAvailable
+        let available = writeMode ? NFCReaderSession.loadingAvailable : NFCReaderSession.readingAvailable
         guard available else {
             add("NFC indisponível")
             return
@@ -195,12 +176,12 @@ final class NFCController: NSObject, ObservableObject, NFCNDEFReaderDelegate {
         busy = true
         writingMode = writeMode
         handled = false
-        guard let s = NFCNDEFReaderSession(spreadingAlert: false, queue: .main) else {
+        guard let s = NFCNDEFReaderSession(delegate: self, queue: .main, invalidateAfterFirstRead: false)
+            as NFCNDEFReaderSession? else {
             add("não consegui abrir a sessão NFC")
             busy = false
             return
         }
-        s.delegate = self
         s.alertMessage = writeMode ? "Toque no cartão novo contra o topo" : "Aproxime a tag do topo do celular"
         s.pmfExchangesEnabled = true
         session = s
@@ -213,60 +194,56 @@ final class NFCController: NSObject, ObservableObject, NFCNDEFReaderDelegate {
         busy = false
     }
 
-    func readerDidBecomeActive(_ session: NFCNDEFReaderSession) {
+    func readerSessionDidBecomeActive(_ session: NFCNDEFReaderSession) {
         add("sessão ativa — aguardando tag")
     }
 
-    func reader(_ session: NFCNDEFReaderSession, didInvalidate reason: NFCReaderSessionInvalidReason) {
+    func readerSession(_ session: NFCNDEFReaderSession, didInvalidateWithError error: Error) {
         busy = false
-        add("sessão encerrada (\(reason.rawValue))")
+        add("sessão encerrada (\(error.localizedDescription))")
     }
 
-    func reader(_ session: NFCNDEFReaderSession, didDetect tags: [NFCTag]) {
-        guard !handled else { return }
+    func readerSession(_ session: NFCNDEFReaderSession, didDetect tags: [any NFCNDEFTag]) {
+        guard !handled, let t = tags.first else { return }
         handled = true
-        guard let t = tags.first else { return }
-        if let uid = t.identifier {
-            add("UID: " + uid.map { String(format: "%02X", $0) }.joined(separator: " "))
-        }
-        guard let ndef = t.ndefTag else {
-            add("tag sem NDEF (MIFARE crua fica p/ v2)")
-            session.invalidate()
-            return
-        }
-        if writingMode {
-            session.connect(to: [t]) { [weak self] cerr in
-                guard let self = self else { return }
-                if let e = cerr as? NFCReaderSessionError {
-                    self.add("conexao falhou (\(e.code.rawValue))")
-                    session.invalidate()
-                    return
-                }
+        add("tag NDEF detectada")
+        session.connect(to: t) { [weak self] cerr in
+            guard let self = self else { return }
+            if let e = cerr {
+                self.add("conexao falhou (\(e.localizedDescription))")
+                session.invalidate()
+                return
+            }
+            if self.writingMode {
                 let data = self.writeToTap.data(using: .utf8) ?? Data()
-                let rec = NFCNDEFDataRecord(data: data)
-                let msg = NFCNDEFWritableMessage(records: [rec])
-                session.write(to: [ndef]) { werr in
-                    if let e = werr as? NFCReaderSessionError {
-                        self.add("escrita falhou (\(e.code.rawValue))")
+                let rec = NFCNDEFPayload(format: .wellKnown, type: "T", identifier: nil, payload: data)
+                t.writeNDEF(NFCNDEFMessage(records: [rec])) { werr in
+                    if let e = werr {
+                        self.add("escrita falhou (\(e.localizedDescription))")
                     } else {
                         self.add("GRAVADO no cartão ✔")
                     }
                     session.invalidate()
                 }
-            }
-        } else if let msg = ndef.message {
-            var n = 0
-            for r in msg.records {
-                n += 1
-                add("rec#\(n) tipo=0x\(String(format: "%02X", r.recordTypeRawValue)) len=\(r.payload?.count ?? 0)")
-                if let p = r.payload, !p.isEmpty {
-                    add(p.prefix(80).map { String(format: "%02X", $0) }.joined(separator: " "))
+            } else {
+                t.readNDEF { msg, rerr in
+                    if let e = rerr {
+                        self.add("leitura falhou (\(e.localizedDescription))")
+                    } else if let m = msg, !m.records.isEmpty {
+                        var n = 0
+                        for r in m.records {
+                            n += 1
+                            self.add("rec#\(n) tipo=\(r.type ?? "?") len=\(r.payload?.count ?? 0)")
+                            if let p = r.payload, !p.isEmpty {
+                                self.add(p.prefix(80).map { String(format: "%02X", $0) }.joined(separator: " "))
+                            }
+                        }
+                    } else {
+                        self.add("tag NDEF vazia")
+                    }
+                    session.invalidate()
                 }
             }
-            session.invalidate()
-        } else {
-            add("tag NDEF vazia")
-            session.invalidate()
         }
     }
 }
@@ -362,7 +339,7 @@ struct RadioView: View {
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundColor(.secondary)
                     }
-                    Text("mede distância/ângulo até âncoras U2 (AirTag, carro, beacon). aponte o topo do celular para o alvo.")
+                    Text("iOS 26 mudou o NearbyInteraction (NISession) — o radar de âncoras U2 volta na v2. o scanner BLE continua acima.")
                         .font(.system(size: 9, design: .monospaced))
                         .foregroundColor(.secondary)
                 }

@@ -91,7 +91,7 @@ final class GPSLogger: NSObject, ObservableObject, CLLocationManagerDelegate {
         AppModel.shared.lastLat = l.coordinate.latitude
         AppModel.shared.lastLon = l.coordinate.longitude
         let line = "\(Int(l.timestamp.timeIntervalSince1970)),\(l.coordinate.latitude),\(l.coordinate.longitude),\(l.altitude),\(max(0, l.speed) * 3.6)\n"
-        if let h = FileHandle(forWritingAt: csvURL) {
+        if let h = FileHandle(forWritingTo: csvURL) {
             h.seekToEndOfFile()
             h.write(line.data(using: .utf8)!)
             h.closeFile()
@@ -137,7 +137,8 @@ final class GeoFence: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard !madeRegion else { return }
         madeRegion = true
         let r = CLCircularRegion(center: l.coordinate, radius: radius, identifier: "da.fence")
-        r.notificationTrigger = true
+        r.notifyOnEntry = true
+        r.notifyOnExit = true
         lm.startMonitoring(for: r)
         status = "vigilando raio de \(Int(radius)) m"
     }
@@ -152,7 +153,7 @@ final class GeoFence: NSObject, ObservableObject, CLLocationManagerDelegate {
         push("voce saiu da area vigiada")
     }
 
-    func locationManager(_ manager: CLLocationManager, monitoringFailedForRegion region: CLRegion?, withError error: Error) {
+    func locationManager(_ manager: CLLocationManager, monitoringDidFailFor region: CLRegion?, withError error: Error) {
         status = "monitor: \(error.localizedDescription)"
     }
 

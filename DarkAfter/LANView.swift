@@ -59,11 +59,11 @@ func tcpOpen(_ host: String, _ port: UInt16, _ timeoutMs: Int32) -> Bool {
 
 // MARK: - Scanner
 
-final class LANScanner: ObservableObject {
+final class LANScanner: NSObject, ObservableObject {
     @Published var hosts: [NetHost] = []
     @Published var scanning = false
     @Published var progress = ""
-    private var browser = NSNetServiceBrowser()
+    private var browser = NetServiceBrowser()
 
     func scan() {
         guard !scanning else { return }
@@ -74,11 +74,12 @@ final class LANScanner: ObservableObject {
         scanning = true
         hosts = []
         progress = "iniciando…"
+        // recriar o browser também cancela a busca anterior
+        browser = NetServiceBrowser()
         browser.delegate = self
-        browser.cancelSearchesForServices()
-        browser.searchForServices(withDomain: "_http._tcp.", in: "")
-        browser.searchForServices(withDomain: "_airplay._tcp.", in: "")
-        browser.searchForServices(withDomain: "_raop._tcp.", in: "")
+        browser.searchForServices(ofType: "_http._tcp.", inDomain: "")
+        browser.searchForServices(ofType: "_airplay._tcp.", inDomain: "")
+        browser.searchForServices(ofType: "_raop._tcp.", inDomain: "")
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
@@ -149,12 +150,16 @@ final class LANScanner: ObservableObject {
     }
 }
 
-extension LANScanner: NSNetServiceBrowserDelegate {
-    func browser(_ browser: NSNetServiceBrowser, didFind service: NSNetService, moreComing: Bool) {
-        let ipAddr: String? = service.addresses.lazy.compactMap { a in
-            if case .ipv4(let s) = a { return s }
-            return nil
-        }.first
+extension LANScanner: NetServiceBrowserDelegate {
+    func browser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
+        try? service.resolve(withTimeout: 4)
+    }
+
+    func browser(_ browser: NetServiceBrowser, didResolve service: NetService) {
+        // addresses agora é [Data]? (4 bytes = IPv4)
+        let ipAddr: String? = (service.addresses ?? []).first { $0.count == 4 }.map { d in
+            "\(d[0]).\(d[1]).\(d[2]).\(d[3])"
+        }
         let svcName = service.name
         DispatchQueue.main.async {
             guard let ip = ipAddr, let ix = self.hosts.firstIndex(where: { $0.ip == ip }) else { return }

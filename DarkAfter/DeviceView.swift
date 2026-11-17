@@ -1,5 +1,6 @@
 import SwiftUI
 import LocalAuthentication
+import CoreDuet
 import Foundation
 
 func machineModel() -> String {
@@ -120,13 +121,13 @@ struct DeviceView: View {
         }
         let ctx = LAContext()
         switch ctx.biometryType {
-        case .face: bio = "Face ID"
-        case .touch: bio = "Touch ID"
+        case .faceID: bio = "Face ID"
+        case .touchID: bio = "Touch ID"
         case .none: bio = "nenhuma cadastrada"
         @unknown default: bio = "outro tipo"
         }
         do {
-            let ok = try ctx.canEvaluatePolicy(.deviceOwnerAuthentication, localizedReason: nil)
+            let ok = try ctx.canEvaluatePolicy(.deviceOwnerAuthentication)
             unlock = ok ? "senha/lock configurado e valido" : "nao configurado (verifique Ajustes)"
         } catch {
             unlock = "nao avaliavel"

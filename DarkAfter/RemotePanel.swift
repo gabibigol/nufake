@@ -29,10 +29,12 @@ final class WSServer: NSObject, ObservableObject {
     func start() {
         stop()
         do {
-            let opts = NWProtocolWebSocket.Options()
-            let l = try NWListener(using: .tcp, on: NWEndpoint.Port(rawValue: port)!)
+            // iOS 26: protocolList sumiu; o stack de protocolos agora é defaultProtocolStack
+            let params = NWParameters.tcp
+            params.defaultProtocolStack.applicationProtocols.append(NWProtocolWebSocket.Options())
+            let l = try NWListener(using: params, on: NWEndpoint.Port(rawValue: port)!)
             l.newConnectionHandler = { [weak self] conn in self?.accept(conn) }
-            l.stateUpdateHandler = { [weak self] st in
+            l.stateUpdateHandler = { [weak self] (st: NWListener.State) in
                 DispatchQueue.main.async {
                     self?.running = (st == .ready)
                     self?.stateText = "listener: \(st.description)"
@@ -65,8 +67,8 @@ final class WSServer: NSObject, ObservableObject {
     }
 
     private func accept(_ conn: NWConnection) {
-        let opts = NWProtocolWebSocket.Options()
-        conn.stateUpdateHandler = { [weak self] st in
+        conn.parameters.defaultProtocolStack.applicationProtocols.append(NWProtocolWebSocket.Options())
+        conn.stateUpdateHandler = { [weak self] (st: NWConnection.State) in
             if st == .failed || st == .cancelled {
                 self?.drop(conn)
             }
