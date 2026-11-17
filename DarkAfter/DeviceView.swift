@@ -1,6 +1,5 @@
 import SwiftUI
 import LocalAuthentication
-import CoreDuet
 import Foundation
 
 func machineModel() -> String {
