@@ -109,15 +109,8 @@ struct DeviceView: View {
 
     private func load() {
         model.refreshBattery()
-        if let cd = CDCellularData.currentCellularData {
-            Task {
-                if let id = await cd.cellularIdentifier {
-                    imei = id
-                } else {
-                    imei = "indisponivel"
-                }
-            }
-        }
+        // IMEI nao tem API publica no iOS (CoreDuet e framework privado) — v2 tenta via dlopen
+        imei = "indisponivel"
         let ctx = LAContext()
         switch ctx.biometryType {
         case .faceID: bio = "Face ID"
@@ -125,12 +118,9 @@ struct DeviceView: View {
         case .none: bio = "nenhuma cadastrada"
         @unknown default: bio = "outro tipo"
         }
-        do {
-            let ok = try ctx.canEvaluatePolicy(.deviceOwnerAuthentication)
-            unlock = ok ? "senha/lock configurado e valido" : "nao configurado (verifique Ajustes)"
-        } catch {
-            unlock = "nao avaliavel"
-        }
+        var laErr: NSError?
+        let ok = ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &laErr)
+        unlock = ok ? "senha/lock configurado e valido" : "nao configurado (verifique Ajustes)"
     }
 
     private func makeReport() {

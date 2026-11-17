@@ -91,10 +91,10 @@ final class GPSLogger: NSObject, ObservableObject, CLLocationManagerDelegate {
         AppModel.shared.lastLat = l.coordinate.latitude
         AppModel.shared.lastLon = l.coordinate.longitude
         let line = "\(Int(l.timestamp.timeIntervalSince1970)),\(l.coordinate.latitude),\(l.coordinate.longitude),\(l.altitude),\(max(0, l.speed) * 3.6)\n"
-        if let h = FileHandle(forWritingTo: csvURL) {
+        if let data = line.data(using: .utf8), let h = try? FileHandle(forWritingTo: csvURL) {
             h.seekToEndOfFile()
-            h.write(line.data(using: .utf8)!)
-            h.closeFile()
+            h.write(data)
+            try? h.close()
             points += 1
         }
     }

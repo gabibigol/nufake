@@ -33,11 +33,16 @@ final class WSServer: NSObject, ObservableObject {
             let params = NWParameters.tcp
             params.defaultProtocolStack.applicationProtocols.append(NWProtocolWebSocket.Options())
             let l = try NWListener(using: params, on: NWEndpoint.Port(rawValue: port)!)
-            l.newConnectionHandler = { [weak self] conn in self?.accept(conn) }
-            l.stateUpdateHandler = { [weak self] (st: NWListener.State) in
+            l.newConnectionHandler = { [weak self] conn in
+                self?.accept(conn)
+            }
+            l.stateUpdateHandler = { state in
+                let ready = (state == .ready)
+                let desc = state.description
                 DispatchQueue.main.async {
-                    self?.running = (st == .ready)
-                    self?.stateText = "listener: \(st.description)"
+                    guard let self = self else { return }
+                    self.running = ready
+                    self.stateText = "listener: \(desc)"
                 }
             }
             l.start(queue: .main)
@@ -68,12 +73,11 @@ final class WSServer: NSObject, ObservableObject {
 
     private func accept(_ conn: NWConnection) {
         conn.parameters.defaultProtocolStack.applicationProtocols.append(NWProtocolWebSocket.Options())
-        conn.stateUpdateHandler = { [weak self] (st: NWConnection.State) in
-            if st == .failed || st == .cancelled {
+        conn.stateUpdateHandler = { [weak self] state in
+            if state == .failed || state == .cancelled {
                 self?.drop(conn)
             }
         }
-        conn.parameters.protocolList.append(opts)
         conn.start(queue: .main)
         conns.append(conn)
         clients = conns.count
