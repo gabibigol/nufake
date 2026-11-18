@@ -36,7 +36,7 @@ final class WSServer: NSObject, ObservableObject {
             l.newConnectionHandler = { [weak self] conn in
                 self?.accept(conn)
             }
-            l.stateUpdateHandler = { state in
+            l.stateUpdateHandler = { [weak self] state in
                 var ready = false
                 var desc = "outro"
                 switch state {

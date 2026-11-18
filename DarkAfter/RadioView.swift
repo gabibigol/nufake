@@ -198,6 +198,31 @@ final class NFCController: NSObject, ObservableObject, NFCNDEFReaderSessionDeleg
         add("sessão encerrada (\(error.localizedDescription))")
     }
 
+    // iOS 26: nova exigência do delegate — o sistema entrega os NDEFs direto durante o polling
+    func readerSession(_ session: NFCNDEFReaderSession, didDetectNDEFs messages: [NFCNDEFMessage]) {
+        guard !handled, !writingMode else { return }
+        handled = true
+        add("NDEF detectada (leitura direta)")
+        var n = 0
+        for m in messages {
+            for r in m.records {
+                n += 1
+                let tipoTxt: String
+                if let ty = r.type {
+                    tipoTxt = String(data: ty, encoding: .utf8) ?? ty.map { String(format: "%02X", $0) }.joined(separator: " ")
+                } else {
+                    tipoTxt = "?"
+                }
+                self.add("rec#\(n) tipo=\(tipoTxt) len=\(r.payload?.count ?? 0)")
+                if let p = r.payload, !p.isEmpty {
+                    self.add(p.prefix(80).map { String(format: "%02X", $0) }.joined(separator: " "))
+                }
+            }
+        }
+        if n == 0 { add("nenhum registro NDEF") }
+        session.invalidate()
+    }
+
     func readerSession(_ session: NFCNDEFReaderSession, didDetect tags: [any NFCNDEFTag]) {
         guard !handled, let t = tags.first else { return }
         handled = true
@@ -228,7 +253,13 @@ final class NFCController: NSObject, ObservableObject, NFCNDEFReaderSessionDeleg
                         var n = 0
                         for r in m.records {
                             n += 1
-                            self.add("rec#\(n) tipo=\(r.type ?? "?") len=\(r.payload?.count ?? 0)")
+                            let tipoTxt: String
+                            if let ty = r.type {
+                                tipoTxt = String(data: ty, encoding: .utf8) ?? ty.map { String(format: "%02X", $0) }.joined(separator: " ")
+                            } else {
+                                tipoTxt = "?"
+                            }
+                            self.add("rec#\(n) tipo=\(tipoTxt) len=\(r.payload?.count ?? 0)")
                             if let p = r.payload, !p.isEmpty {
                                 self.add(p.prefix(80).map { String(format: "%02X", $0) }.joined(separator: " "))
                             }
