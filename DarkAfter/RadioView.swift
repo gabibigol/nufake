@@ -168,11 +168,7 @@ final class NFCController: NSObject, ObservableObject, NFCNDEFReaderSessionDeleg
 
     func start(writeMode: Bool) {
         guard !busy else { return }
-        let available = writeMode ? NFCReaderSession.loadingAvailable : NFCReaderSession.readingAvailable
-        guard available else {
-            add("NFC indisponível")
-            return
-        }
+        // iOS 26: loadingAvailable/readingAvailable fora do SDK; sem NFC a sessão invalida e o handler mostra o erro
         busy = true
         writingMode = writeMode
         handled = false
@@ -183,7 +179,6 @@ final class NFCController: NSObject, ObservableObject, NFCNDEFReaderSessionDeleg
             return
         }
         s.alertMessage = writeMode ? "Toque no cartão novo contra o topo" : "Aproxime a tag do topo do celular"
-        s.pmfExchangesEnabled = true
         session = s
         s.begin()
     }
@@ -216,7 +211,7 @@ final class NFCController: NSObject, ObservableObject, NFCNDEFReaderSessionDeleg
             }
             if self.writingMode {
                 let data = self.writeToTap.data(using: .utf8) ?? Data()
-                let rec = NFCNDEFPayload(format: .wellKnown, type: "T", identifier: nil, payload: data)
+                let rec = NFCNDEFPayload(format: .NFCWellKnown, type: Data([0x54]), identifier: Data(), payload: data)
                 t.writeNDEF(NFCNDEFMessage(records: [rec])) { werr in
                     if let e = werr {
                         self.add("escrita falhou (\(e.localizedDescription))")

@@ -37,8 +37,21 @@ final class WSServer: NSObject, ObservableObject {
                 self?.accept(conn)
             }
             l.stateUpdateHandler = { state in
-                let ready = (state == .ready)
-                let desc = state.description
+                var ready = false
+                var desc = "outro"
+                switch state {
+                case .waiting:
+                    desc = "esperando"
+                case .ready:
+                    ready = true
+                    desc = "pronto"
+                case .failed:
+                    desc = "falhou"
+                case .cancelled:
+                    desc = "cancelado"
+                @unknown default:
+                    break
+                }
                 DispatchQueue.main.async {
                     guard let self = self else { return }
                     self.running = ready
@@ -74,8 +87,11 @@ final class WSServer: NSObject, ObservableObject {
     private func accept(_ conn: NWConnection) {
         conn.parameters.defaultProtocolStack.applicationProtocols.append(NWProtocolWebSocket.Options())
         conn.stateUpdateHandler = { [weak self] state in
-            if state == .failed || state == .cancelled {
+            switch state {
+            case .failed, .cancelled:
                 self?.drop(conn)
+            default:
+                break
             }
         }
         conn.start(queue: .main)
