@@ -207,15 +207,11 @@ final class NFCController: NSObject, ObservableObject, NFCNDEFReaderSessionDeleg
         for m in messages {
             for r in m.records {
                 n += 1
-                let tipoTxt: String
-                if let ty = r.type {
-                    tipoTxt = String(data: ty, encoding: .utf8) ?? ty.map { String(format: "%02X", $0) }.joined(separator: " ")
-                } else {
-                    tipoTxt = "?"
-                }
-                self.add("rec#\(n) tipo=\(tipoTxt) len=\(r.payload?.count ?? 0)")
-                if let p = r.payload, !p.isEmpty {
-                    self.add(p.prefix(80).map { String(format: "%02X", $0) }.joined(separator: " "))
+                // iOS 26: type/payload são Data não-opcionais na nova API NDEF
+                let tipoTxt = String(data: r.type, encoding: .utf8) ?? r.type.map { String(format: "%02X", $0) }.joined(separator: " ")
+                self.add("rec#\(n) tipo=\(tipoTxt) len=\(r.payload.count)")
+                if !r.payload.isEmpty {
+                    self.add(r.payload.prefix(80).map { String(format: "%02X", $0) }.joined(separator: " "))
                 }
             }
         }
@@ -253,15 +249,11 @@ final class NFCController: NSObject, ObservableObject, NFCNDEFReaderSessionDeleg
                         var n = 0
                         for r in m.records {
                             n += 1
-                            let tipoTxt: String
-                            if let ty = r.type {
-                                tipoTxt = String(data: ty, encoding: .utf8) ?? ty.map { String(format: "%02X", $0) }.joined(separator: " ")
-                            } else {
-                                tipoTxt = "?"
-                            }
-                            self.add("rec#\(n) tipo=\(tipoTxt) len=\(r.payload?.count ?? 0)")
-                            if let p = r.payload, !p.isEmpty {
-                                self.add(p.prefix(80).map { String(format: "%02X", $0) }.joined(separator: " "))
+                            // iOS 26: type/payload são Data não-opcionais na nova API NDEF
+                            let tipoTxt = String(data: r.type, encoding: .utf8) ?? r.type.map { String(format: "%02X", $0) }.joined(separator: " ")
+                            self.add("rec#\(n) tipo=\(tipoTxt) len=\(r.payload.count)")
+                            if !r.payload.isEmpty {
+                                self.add(r.payload.prefix(80).map { String(format: "%02X", $0) }.joined(separator: " "))
                             }
                         }
                     } else {
