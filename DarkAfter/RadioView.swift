@@ -232,7 +232,7 @@ final class NFCController: NSObject, ObservableObject, NFCNDEFReaderSessionDeleg
             }
             if self.writingMode {
                 let data = self.writeToTap.data(using: .utf8) ?? Data()
-                let rec = NFCNDEFPayload(format: .NFCWellKnown, type: Data([0x54]), identifier: Data(), payload: data)
+                let rec = NFCNDEFPayload(format: .nfcWellKnown, type: Data([0x54]), identifier: Data(), payload: data)
                 t.writeNDEF(NFCNDEFMessage(records: [rec])) { werr in
                     if let e = werr {
                         self.add("escrita falhou (\(e.localizedDescription))")
