@@ -67,17 +67,20 @@ final class LANScanner: NSObject, ObservableObject {
 
     func scan() {
         guard !scanning else { return }
-        guard let net = interfaceIPv4() else {
-            progress = "sem rede Wi-Fi conectada"
-            return
-        }
         scanning = true
         hosts = []
-        progress = "iniciando…"
         // recriar o browser também cancela a busca anterior
+        // e dispara o alerta de permissao "Rede Local" ANTES do getifaddrs
         browser = NetServiceBrowser()
         browser.delegate = self
         browser.searchForServices(ofType: "_http._tcp.", inDomain: "")
+        guard let net = interfaceIPv4(), net.prefix > 0 else {
+            browser.stop()
+            scanning = false
+            progress = "Wi-Fi invisivel p/ o app — permita Rede Local (Ajustes) e repita"
+            return
+        }
+        progress = "iniciando…"
         browser.searchForServices(ofType: "_airplay._tcp.", inDomain: "")
         browser.searchForServices(ofType: "_raop._tcp.", inDomain: "")
 

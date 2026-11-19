@@ -22,6 +22,7 @@ final class AppModel: ObservableObject {
 
     private init() {
         refreshBattery()
+        LocalNetworkPoke.shared.poke()
     }
 
     func log(_ msg: String) {
@@ -67,4 +68,24 @@ func interfaceIPv4() -> (base: UInt32, prefix: Int, selfIP: String)? {
         cur = ifa.ifa_next
     }
     return nil
+}
+
+// Dispara o alerta de permissao "Rede Local" no primeiro boot.
+// Sem ele, o getifaddrs fica mascarado e o app nao ve o IP do Wi-Fi.
+final class LocalNetworkPoke: NSObject, NetServiceBrowserDelegate {
+    static let shared = LocalNetworkPoke()
+    private let b = NetServiceBrowser()
+
+    override init() {
+        super.init()
+        b.delegate = self
+    }
+
+    func poke() {
+        b.stop()
+        b.searchForServices(ofType: "_http._tcp.", inDomain: "")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak b] in
+            b?.stop()
+        }
+    }
 }
