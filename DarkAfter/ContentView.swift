@@ -45,6 +45,8 @@ struct ContentView: View {
                 .tabItem { Label("Aparelho", systemImage: "cpu") }
             RemotePanelView()
                 .tabItem { Label("Painel", systemImage: "square.split.2x1") }
+            TerminalView()
+                .tabItem { Label("Terminal", systemImage: "terminal") }
         }
         .tint(Color(hex: 0x39FF88))
     }

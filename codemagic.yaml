@@ -4,6 +4,52 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 30
     scripts:
+      - name: Prepare Linux runtime
+        cache:
+          disabled: false
+          paths: ["~/.cm-qemu"]
+        script: |
+          set -e
+          ALP=v3.25
+          CDN=https://dl-cdn.alpinelinux.org/alpine/$ALP/main/aarch64
+          RES=res/linux
+          rm -rf "$RES"; mkdir -p "$RES"
+          # --- 1) QEMU user-mode aarch64, estatico, com cache entre builds ---
+          QBIN=$HOME/.cm-qemu/bin
+          if [ ! -x "$QBIN" ]; then
+            QS=$HOME/.cm-qemu/src
+            [ -d "$QS" ] || git clone --depth 1 --branch v9.2.4 https://github.com/qemu/qemu.git "$QS"
+            command -v meson >/dev/null 2>&1 || pip3 install --quiet meson ninja
+            command -v pkg-config >/dev/null 2>&1 || brew install pkgconf
+            brew list --quiet glib >/dev/null 2>&1 || brew install glib
+            cd "$QS"
+            rm -rf build && mkdir build && cd build
+            ../configure --target-list=aarch64-linux-user --enable-static --disable-shared --disable-docs --disable-werror --disable-dtrace --cc=clang
+            ninja -j8
+            cp qemu-aarch64 "$QBIN"
+            chmod +x "$QBIN"
+          fi
+          # --- 2) rootfs Alpine real: bootstrap (musl+apk+keys) e apk add sob qemu ---
+          RFS=$HOME/.cm-qemu/rootfs
+          rm -rf "$RFS"; mkdir -p "$RFS"
+          L=$(curl -fsSL "$CDN/")
+          for P in musl apk-tools alpine-keys; do
+            F=$(echo "$L" | grep -oE "$P-[0-9][^"]*\.apk" | head -n1)
+            [ -n "$F" ] || { echo "pacote nao achado: $P"; exit 1; }
+            echo "boot: $F"
+            curl -fL -o "/tmp/$F" "$CDN/$F"
+            tar -xf "/tmp/$F" -C "$RFS"
+          done
+          echo "$CDN" > "$RFS/etc/apk/repositories"
+          "$QBIN" -L "$RFS" /sbin/apk add --root "$RFS" --initdb --no-cache alpine-base >/tmp/apk.log 2>&1 || { tail -n 40 /tmp/apk.log; exit 1; }
+          # --- 3) smoke test no proprio Mac M2 (mesma familia de CPU do iPhone) ---
+          "$QBIN" -L "$RFS" /bin/busybox uname -a
+          "$QBIN" -L "$RFS" /bin/busybox echo LINUX-OK
+          # --- 4) embute tudo no app ---
+          cp "$QBIN" "$RES/qemu-aarch64"
+          chmod +x "$RES/qemu-aarch64"
+          tar -czf "$RES/rootfs.tar.gz" -C "$RFS" .
+          du -sh "$RES"/*
       - name: Compile unsigned IPA
         script: |
           set -e
