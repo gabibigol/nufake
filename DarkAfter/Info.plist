@@ -26,6 +26,12 @@
 	<string>O DarkAfter escaneia dispositivos BLE e recebe telemetria de sensores conectados.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>Conexao com dispositivos BLE para telemetria e painel remoto.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_bonjour._tcp</string>
+		<string>_lnp._tcp.</string>
+		<string>_http._tcp.</string>
+	</array>
 	<key>NSMotionUsageDescription</key>
 	<string>O DarkAfter mede movimento para detectar toque/vibracao no aparelho.</string>
 	<key>NSProximityUsageDescription</key>

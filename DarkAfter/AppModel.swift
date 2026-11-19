@@ -1,6 +1,7 @@
 import SwiftUI
 import Combine
 import Darwin
+import Network
 
 extension Color {
     init(hex: UInt32) {
@@ -70,11 +71,15 @@ func interfaceIPv4() -> (base: UInt32, prefix: Int, selfIP: String)? {
     return nil
 }
 
-// Dispara o alerta de permissao "Rede Local" no primeiro boot.
-// Sem ele, o getifaddrs fica mascarado e o app nao ve o IP do Wi-Fi.
-final class LocalNetworkPoke: NSObject, NetServiceBrowserDelegate {
+// Dispara o alerta de permissao "Rede Local" no boot.
+// Sem ele o getifaddrs fica mascarado e o app nao ve o IP do Wi-Fi.
+// O alerta so aparece quando o app GERA trafego local (DTS/Apple).
+// Padrao triplo: NWBrowser bonjour + NetService.publish + broadcast UDP descartavel.
+final class LocalNetworkPoke: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
     static let shared = LocalNetworkPoke()
     private let b = NetServiceBrowser()
+    private var nwb: NWBrowser?
+    private var svc: NetService?
 
     override init() {
         super.init()
@@ -84,8 +89,57 @@ final class LocalNetworkPoke: NSObject, NetServiceBrowserDelegate {
     func poke() {
         b.stop()
         b.searchForServices(ofType: "_http._tcp.", inDomain: "")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak b] in
-            b?.stop()
+
+        let params = NWParameters()
+        params.includePeerToPeer = true
+        let wb = NWBrowser(for: .bonjour(type: "_bonjour._tcp", domain: nil), using: params)
+        wb.stateUpdateHandler = { state in
+            if case .waiting(let err) = state {
+                AppModel.shared.log("rede local: negada (\(err.localizedDescription))")
+            }
+        }
+        wb.start(queue: .main)
+        nwb = wb
+
+        let s = NetService(domain: "local.", type: "_lnp._tcp.", name: "LocalNetworkPrivacy", port: 1100)
+        s.schedule(in: .main, forMode: .common)
+        s.delegate = self
+        s.publish()
+        svc = s
+
+        Self.udpBroadcast()
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+            guard let self else { return }
+            self.nwb?.cancel(); self.nwb = nil
+            self.svc?.stop(); self.svc = nil
+            self.b.stop()
+        }
+    }
+
+    func netServiceDidPublish(_ sender: NetService) {
+        AppModel.shared.log("rede local: permissao ok")
+    }
+
+    private static func udpBroadcast() {
+        let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        guard fd >= 0 else { return }
+        defer { close(fd) }
+        var on: Int32 = 1
+        _ = withUnsafePointer(to: &on) {
+            setsockopt(fd, SOL_SOCKET, SO_BROADCAST, $0, socklen_t(MemoryLayout<Int32>.size))
+        }
+        var addr = sockaddr_in()
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = UInt16(9999).bigEndian
+        addr.sin_addr.s_addr = inet_addr("255.255.255.255")
+        let msg: [UInt8] = Array("DA".utf8)
+        _ = msg.withUnsafeBufferPointer { bp in
+            withUnsafePointer(to: &addr) { ap in
+                ap.withMemoryRebound(to: sockaddr.self, capacity: 1) { sp in
+                    sendto(fd, bp.baseAddress, bp.count, 0, sp, socklen_t(MemoryLayout<sockaddr_in>.size))
+                }
+            }
         }
     }
 }
