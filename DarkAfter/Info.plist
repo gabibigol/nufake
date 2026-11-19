@@ -22,6 +22,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>O DarkAfter escaneia dispositivos BLE e recebe telemetria de sensores conectados.</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>Conexao com dispositivos BLE para telemetria e painel remoto.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>O DarkAfter mede movimento para detectar toque/vibracao no aparelho.</string>
 	<key>NSProximityUsageDescription</key>
