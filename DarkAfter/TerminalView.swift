@@ -234,14 +234,22 @@ final class LinuxOS: ObservableObject {
             try fm.createDirectory(atPath: runDir, withIntermediateDirectories: true)
             let marker = runDir + "/.ready"
             if !fm.fileExists(atPath: marker) {
-                // 1) qemu do bundle para o disco (bundle nao tem permissao +x)
-                guard let qb = Bundle.main.url(forResource: "qemu-aarch64", withExtension: nil, subdirectory: "linux") else {
-                    set("ERRO: qemu-aarch64 ausente no app"); return
+                // 1) runtime (qemu-aarch64 + libs/) do bundle para o disco
+                guard let rb = Bundle.main.url(forResource: "runtime", withExtension: "tar.gz", subdirectory: "linux") else {
+                    set("ERRO: runtime.tar.gz ausente no app"); return
                 }
-                let qdst = runDir + "/qemu-aarch64"
-                try? fm.removeItem(atPath: qdst)
-                try fm.copyItem(atPath: qb.path, toPath: qdst)
-                try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: qdst)
+                set("preparando QEMU…")
+                let rcmd = "tar -xzf '\(rb.path)' -C '\(runDir)' >/dev/null 2>&1"
+                let rproc = popen(rcmd, "r")
+                if rproc == nil { set("ERRO: popen falhou"); return }
+                let rrc = pclose(rproc)
+                if rrc != 0 { set("ERRO: extracao runtime falhou (\(rrc))"); return }
+                try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: runDir + "/qemu-aarch64")
+                if let libFiles = try? fm.contentsOfDirectory(atPath: runDir + "/libs") {
+                    for f in libFiles {
+                        try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: runDir + "/libs/" + f)
+                    }
+                }
                 // 2) rootfs Alpine do bundle
                 guard let tb = Bundle.main.url(forResource: "rootfs", withExtension: "tar.gz", subdirectory: "linux") else {
                     set("ERRO: rootfs.tar.gz ausente no app"); return

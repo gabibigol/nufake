@@ -16,7 +16,7 @@
 		B00000000000000000000047 /* DeviceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000027 /* DeviceView.swift */; };
 		B00000000000000000000048 /* RemotePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000028 /* RemotePanel.swift */; };
 		B00000000000000000000049 /* TerminalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000002A /* TerminalView.swift */; };
-		B00000000000000000000051 /* qemu-aarch64 in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000031 /* qemu-aarch64 */; };
+		B00000000000000000000051 /* runtime.tar.gz in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000031 /* runtime.tar.gz */; };
 		B00000000000000000000052 /* rootfs.tar.gz in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000032 /* rootfs.tar.gz */; };
 		B00000000000000000000050 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000030 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
@@ -31,7 +31,7 @@
 		B00000000000000000000027 /* DeviceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceView.swift; sourceTree = "<group>"; };
 		B00000000000000000000028 /* RemotePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemotePanel.swift; sourceTree = "<group>"; };
 		B0000000000000000000002A /* TerminalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalView.swift; sourceTree = "<group>"; };
-		B00000000000000000000031 /* qemu-aarch64 */ = {isa = PBXFileReference; lastKnownFileType = file; path = "qemu-aarch64"; sourceTree = "<group>"; };
+		B00000000000000000000031 /* runtime.tar.gz */ = {isa = PBXFileReference; lastKnownFileType = file; path = "runtime.tar.gz"; sourceTree = "<group>"; };
 		B00000000000000000000032 /* rootfs.tar.gz */ = {isa = PBXFileReference; lastKnownFileType = file; path = "rootfs.tar.gz"; sourceTree = "<group>"; };
 		B00000000000000000000029 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B00000000000000000000030 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
