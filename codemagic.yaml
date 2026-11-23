@@ -14,10 +14,19 @@ workflows:
           rm -rf "$RES" "$WORK"
           mkdir -p "$RES" "$WORK/rt/libs"
           : > "$WORK/seen.txt"; : > "$WORK/queue.txt"; : > "$WORK/done.txt"
-          # --- 1) QEMU user-mode aarch64 (bottle do Homebrew, sem build manual) ---
+          # --- 1) deps em bottles rapidos (glib, pcre2 e cia) ---
           brew install --quiet qemu >/dev/null
-          QSRC="$(brew --prefix)/bin/qemu-aarch64"
-          [ -x "$QSRC" ] || { echo "ERRO: qemu-aarch64 ausente em $(brew --prefix)/bin:"; ls "$(brew --prefix)/bin" | grep -i qemu || true; exit 1; }
+          # --- 2) bottle do qemu NAO traz modo usuario (so qemu-system-*):
+          #        compila apenas aarch64-linux-user a partir da fonte oficial ---
+          QV=11.1.3
+          curl -fsSL "https://download.qemu.org/qemu-$QV.tar.xz" -o "$WORK/qemu.tgz"
+          tar -xf "$WORK/qemu.tgz" -C "$WORK"
+          ( cd "$WORK/qemu-$QV" && \
+            export PKG_CONFIG_PATH="$(brew --prefix)/lib/pkgconfig" && \
+            ./configure --prefix="$WORK/qi" --target-list=aarch64-linux-user --disable-system --disable-download --disable-docs && \
+            make -j8 )
+          QSRC="$WORK/qi/bin/qemu-aarch64"
+          [ -x "$QSRC" ] || { echo "ERRO: qemu-aarch64 nao foi gerado:"; ls -la "$WORK/qi/bin" || true; exit 1; }
           cp "$QSRC" "$WORK/rt/qemu-aarch64"
           chmod +x "$WORK/rt/qemu-aarch64"
           # --- 2) embute todos os dylibs do homebrew (BFS) e reescreve install names p/ @rpath ---
