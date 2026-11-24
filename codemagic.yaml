@@ -21,7 +21,7 @@ workflows:
           QV=11.1.3
           curl -fsSL "https://download.qemu.org/qemu-$QV.tar.xz" -o "$WORK/qemu.tgz"
           tar -xf "$WORK/qemu.tgz" -C "$WORK"
-          ( cd "$WORK/qemu-$QV" && \
+          ( cd "$WORK/qemu-$QV" && python3 -m pip download --quiet --no-cache-dir -d python/wheels setuptools wheel pip qemu.qmp ) && ( cd "$WORK/qemu-$QV" && \
             export PKG_CONFIG_PATH="$(brew --prefix)/lib/pkgconfig" && \
             ./configure --prefix="$WORK/qi" --target-list=aarch64-linux-user --disable-system --disable-download --disable-docs && \
             make -j8 )
