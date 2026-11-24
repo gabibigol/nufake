@@ -15,7 +15,7 @@ workflows:
           mkdir -p "$RES" "$WORK/rt/libs"
           : > "$WORK/seen.txt"; : > "$WORK/queue.txt"; : > "$WORK/done.txt"
           # --- 1) deps em bottles rapidos (glib, pcre2 e cia) ---
-          brew install --quiet qemu >/dev/null
+          brew install --quiet qemu ninja >/dev/null
           # --- 2) bottle do qemu NAO traz modo usuario (so qemu-system-*):
           #        compila apenas aarch64-linux-user a partir da fonte oficial ---
           QV=11.1.3
