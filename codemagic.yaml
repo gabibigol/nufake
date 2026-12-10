@@ -1,94 +1,22 @@
 workflows:
-  default:
-    name: DarkAfter IPA
+  nufake:
+    name: NuFake IPA
     instance_type: mac_mini_m2
-    max_build_duration: 30
+    max_build_duration: 20
     scripts:
-      - name: Prepare Linux runtime
-        script: |
-          set -e
-          ALP=v3.25
-          CDN=https://dl-cdn.alpinelinux.org/alpine/$ALP/main/aarch64
-          RES=res/linux
-          WORK=$HOME/.cm-qemu
-          rm -rf "$RES" "$WORK"
-          mkdir -p "$RES" "$WORK/rt/libs"
-          : > "$WORK/seen.txt"; : > "$WORK/queue.txt"; : > "$WORK/done.txt"
-          # --- 1) deps em bottles rapidos (glib, pcre2 e cia) ---
-          brew install --quiet qemu ninja >/dev/null
-          # --- 2) bottle do qemu NAO traz modo usuario (so qemu-system-*):
-          #        compila apenas aarch64-linux-user a partir da fonte oficial ---
-          QV=11.1.3
-          curl -fsSL "https://download.qemu.org/qemu-$QV.tar.xz" -o "$WORK/qemu.tgz"
-          tar -xf "$WORK/qemu.tgz" -C "$WORK"
-          ( cd "$WORK/qemu-$QV" && python3 -m pip download --quiet --no-cache-dir -d python/wheels setuptools wheel pip qemu.qmp ) && ( cd "$WORK/qemu-$QV" && \
-            export PKG_CONFIG_PATH="$(brew --prefix)/lib/pkgconfig" && \
-            ./configure --prefix="$WORK/qi" --target-list=aarch64-linux-user --disable-system --disable-download --disable-docs && \
-            make -j8 )
-          QSRC="$WORK/qi/bin/qemu-aarch64"
-          [ -x "$QSRC" ] || { echo "ERRO: qemu-aarch64 nao foi gerado:"; ls -la "$WORK/qi/bin" || true; exit 1; }
-          cp "$QSRC" "$WORK/rt/qemu-aarch64"
-          chmod +x "$WORK/rt/qemu-aarch64"
-          # --- 2) embute todos os dylibs do homebrew (BFS) e reescreve install names p/ @rpath ---
-          printf '%s\n' "$WORK/rt/qemu-aarch64" >> "$WORK/queue.txt"
-          while [ -s "$WORK/queue.txt" ]; do
-            CUR=$(head -n1 "$WORK/queue.txt")
-            tail -n +2 "$WORK/queue.txt" > "$WORK/q.tmp" && mv "$WORK/q.tmp" "$WORK/queue.txt"
-            grep -qxF "$CUR" "$WORK/done.txt" && continue
-            printf '%s\n' "$CUR" >> "$WORK/done.txt"
-            echo "== deps de: $CUR"
-            while IFS= read -r DEP; do
-              [ -z "$DEP" ] && continue
-              case "$DEP" in
-                /opt/homebrew/*|/usr/local/*) ;;
-                *) continue ;;
-              esac
-              BASE=$(basename "$DEP")
-              if ! grep -qxF "$BASE" "$WORK/seen.txt"; then
-                printf '%s\n' "$BASE" >> "$WORK/seen.txt"
-                cp "$DEP" "$WORK/rt/libs/$BASE"
-                chmod +x "$WORK/rt/libs/$BASE"
-                install_name_tool -id "@rpath/$BASE" "$WORK/rt/libs/$BASE"
-                printf '%s\n' "$WORK/rt/libs/$BASE" >> "$WORK/queue.txt"
-              fi
-              install_name_tool -change "$DEP" "@rpath/$BASE" "$CUR" 2>/dev/null || true
-            done < <(otool -L "$CUR" | awk 'NR>1{print $1}')
-          done
-          # rpath relativo ao proprio binario (no app: darkafter-linux/qemu-aarch64 + darkafter-linux/libs/)
-          install_name_tool -add_rpath "@executable_path/libs" "$WORK/rt/qemu-aarch64" 2>/dev/null || true
-          echo "--- otool final do qemu ---"
-          otool -L "$WORK/rt/qemu-aarch64"
-          # --- 3) rootfs Alpine real: bootstrap (musl+apk+keys) e apk add sob qemu ---
-          RFS=$WORK/rootfs
-          mkdir -p "$RFS"
-          L=$(curl -fsSL "$CDN/")
-          for P in musl apk-tools alpine-keys; do
-            F=$(echo "$L" | grep -oE "$P-[0-9][^"]*\.apk" | head -n1)
-            [ -n "$F" ] || { echo "pacote nao achado: $P"; exit 1; }
-            echo "boot: $F"
-            curl -fL -o "/tmp/$F" "$CDN/$F"
-            tar -xf "/tmp/$F" -C "$RFS"
-          done
-          echo "$CDN" > "$RFS/etc/apk/repositories"
-          "$WORK/rt/qemu-aarch64" -L "$RFS" /sbin/apk add --root "$RFS" --initdb --no-cache alpine-base >/tmp/apk.log 2>&1 || { tail -n 40 /tmp/apk.log; exit 1; }
-          # --- 4) smoke test no proprio Mac M2 (mesma familia de CPU do iPhone) ---
-          "$WORK/rt/qemu-aarch64" -L "$RFS" /bin/busybox uname -a
-          "$WORK/rt/qemu-aarch64" -L "$RFS" /bin/busybox echo LINUX-OK
-          # --- 5) embute tudo no app (dois tarballs so) ---
-          tar -czf "$RES/runtime.tar.gz" -C "$WORK/rt" .
-          tar -czf "$RES/rootfs.tar.gz" -C "$RFS" .
-          du -sh "$RES"/*
       - name: Compile unsigned IPA
         script: |
           set -e
-          xcodebuild -project DarkAfter.xcodeproj -target DarkAfter -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
-          APP=$(ls -d build/Release-iphoneos/DarkAfter.app build/Build/Products/Release-iphoneos/DarkAfter.app 2>/dev/null | head -n1)
-          [ -n "$APP" ] || { echo "DarkAfter.app not found:"; ls -R build; exit 1; }
+          npm install pngjs --no-audit --no-fund
+          node genicon.js
+          xcodebuild -project NuFake.xcodeproj -target NuFake -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+          APP=$(ls -d build/Release-iphoneos/NuFake.app build/Build/Products/Release-iphoneos/NuFake.app 2>/dev/null | head -n1)
+          [ -n "$APP" ] || { echo "NuFake.app not found:"; ls -R build; exit 1; }
           echo "Using app at: $APP"
           mkdir -p Payload
-          rm -rf Payload/DarkAfter.app
+          rm -rf Payload/NuFake.app
           cp -R "$APP" Payload/
-          zip -r DarkAfter.ipa Payload
-          ls -lh DarkAfter.ipa
+          zip -qry NuFake.ipa Payload
+          ls -lh NuFake.ipa
     artifacts:
-      - DarkAfter.ipa
+      - NuFake.ipa
