@@ -1,0 +1,40 @@
+name: ios-build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Gera icone
+        run: |
+          npm install pngjs --no-audit --no-fund
+          node genicon.js
+      - name: Build
+        run: |
+          xcodebuild -project NuFake.xcodeproj -target NuFake -configuration Release -sdk iphoneos build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+            CONFIGURATION_BUILD_DIR=$PWD/out SYMROOT=$PWD/out OBJROOT=$PWD/obj 2>&1 | tail -30
+      - name: Package ipa
+        run: |
+          APP=$(find out -name "NuFake.app" -maxdepth 3 | head -1)
+          echo "APP=$APP"
+          test -n "$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry NuFake.ipa Payload
+          ls -la NuFake.ipa
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v${{ github.run_number }}" NuFake.ipa \
+            --title "NuFake build ${{ github.run_number }}" \
+            --notes "IPA automatico via GitHub Actions (macos runner)"
