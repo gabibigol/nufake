@@ -9,7 +9,13 @@ workflows:
           set -e
           npm install pngjs --no-audit --no-fund
           node genicon.js
-          xcodebuild -project NuFake.xcodeproj -target NuFake -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+          rc=0
+          xcodebuild -project NuFake.xcodeproj -target NuFake -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build > /tmp/xcb.log 2>&1 || rc=$?
+          echo '=== TRECHOS DE ERRO (head/tail do log preservam isto) ==='
+          grep -n 'error:' /tmp/xcb.log | head -40 || true
+          grep -B2 -A6 'error:' /tmp/xcb.log | head -120 || true
+          echo '=== FIM DOS TRECHOS ==='
+          [ $rc -eq 0 ] || exit $rc
           APP=$(ls -d build/Release-iphoneos/NuFake.app build/Build/Products/Release-iphoneos/NuFake.app 2>/dev/null | head -n1)
           [ -n "$APP" ] || { echo "NuFake.app not found:"; ls -R build; exit 1; }
           echo "Using app at: $APP"
