@@ -18,7 +18,6 @@
 		B000000000000000000001039 /* EditarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B000000000000000000000029 /* EditarView.swift */; };
 		B00000000000000000000103A /* CobrancasGestao.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000002A /* CobrancasGestao.swift */; };
 		B00000000000000000000103B /* ExtrasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000002B /* ExtrasView.swift */; };
-		B00000000000000000000103C /* Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000002C /* Info.plist */; };
 		B00000000000000000000103D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000002D /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -139,7 +138,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B00000000000000000000103C /* Info.plist in Resources */,
 				B00000000000000000000103D /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
