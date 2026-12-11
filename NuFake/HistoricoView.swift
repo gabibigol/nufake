@@ -24,7 +24,7 @@ struct HistoricoView: View {
                 List {
                     ForEach(store.comprovantes) { c in
                         Button {
-                            path.append(.comprovante(c.id))
+                            path.append(Rota.comprovante(c.id))
                         } label: {
                             HStack(spacing: 12) {
                                 ZStack {
