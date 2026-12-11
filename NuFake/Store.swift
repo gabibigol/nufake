@@ -210,7 +210,7 @@ final class Store: ObservableObject {
             .replacingOccurrences(of: " ", with: "")
             .replacingOccurrences(of: ".", with: "")
             .replacingOccurrences(of: ",", with: ".")
-        return Double(limo)
+        return Double(limpo)
     }
 
     static func e2e() -> String {
