@@ -47,7 +47,7 @@ struct HomeView: View {
                                 .foregroundColor(Nu.cinzaTexto)
                             Image(systemName: "chevron.right").font(.system(size: 11)).foregroundColor(Nu.cinzaTexto)
                             Spacer()
-                            Text(Store.moeda(store.saldo))
+                            Text(store.ocultarSaldo ? "R$ ••••" : Store.moeda(store.saldo))
                                 .font(.system(size: 20, weight: .bold))
                                 .foregroundColor(Nu.texto)
                         }
@@ -106,8 +106,9 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         ChevronRow(titulo: "Cartão de crédito", rot: .cartoes)
                         Text("Fatura atual").font(.system(size: 13)).foregroundColor(Nu.cinzaTexto)
-                        Text(Store.moeda(store.fatura)).font(.system(size: 24, weight: .bold)).foregroundColor(Nu.texto)
-                        Text("Limite disponível de \(Store.moeda(store.limite))")
+                        Text(store.ocultarSaldo ? "R$ ••••" : Store.moeda(store.fatura))
+                            .font(.system(size: 24, weight: .bold)).foregroundColor(Nu.texto)
+                        Text(store.ocultarSaldo ? "Limite disponível de ••••" : "Limite disponível de \(Store.moeda(store.limite))")
                             .font(.system(size: 13)).foregroundColor(Nu.cinzaTexto)
                         Text("Não espere a fatura fechar para se organizar: parcele já sua fatura e parte das próximas.")
                             .font(.system(size: 13)).foregroundColor(Nu.cinzaTexto)

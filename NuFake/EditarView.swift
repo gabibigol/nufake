@@ -160,6 +160,35 @@ struct EditarView: View {
                     NavigationLink(value: Rota.historico) { Linha(t: "Comprovantes emitidos", icon: "doc.text.fill") }
                 }
 
+                Section("Segurança") {
+                    Toggle(isOn: Binding(
+                        get: { store.faceIdAtivo },
+                        set: { store.faceIdAtivo = $0; store.persist() }
+                    )) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Proteção de Acesso ao App").font(.system(size: 14)).foregroundColor(Nu.texto)
+                            Text("Face ID a cada abertura do app (como no Nubank real)").font(.system(size: 11)).foregroundColor(Nu.cinzaTexto)
+                        }
+                    }
+                    .tint(Nu.roxo)
+                    HStack {
+                        Text("Senha de 4 dígitos").font(.system(size: 14)).foregroundColor(Nu.cinzaTexto)
+                        Spacer()
+                        TextField("1234", text: Binding(
+                            get: { store.pin },
+                            set: { novo in
+                                let limpo = novo.filter { $0.isNumber }
+                                if limpo.count <= 4 { store.pin = limpo }
+                                store.persist()
+                            }
+                        ))
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(width: 90)
+                    }
+                }
+
                 Section("Dados") {
                     Button("Restaurar tudo (padrão do print)") { reset = true }
                         .foregroundColor(Nu.texto)

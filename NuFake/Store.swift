@@ -73,6 +73,9 @@ final class Store: ObservableObject {
     @Published var cobrancas: [Cobranca]
     @Published var chavesRegistradas: [String]
     @Published var logado: Bool
+    @Published var pin: String
+    @Published var faceIdAtivo: Bool
+    @Published var ocultarSaldo: Bool
 
     private init() {
         if let data = UserDefaults.standard.data(forKey: Store.chavePadrao),
@@ -83,6 +86,9 @@ final class Store: ObservableObject {
             contatos = s.contatos; cartoes = s.cartoes; caixinhas = s.caixinhas
             comprovantes = s.comprovantes; cobrancas = s.cobrancas; logado = s.logado
             chavesRegistradas = s.chavesRegistradas ?? []
+            pin = s.pin ?? "1234"
+            faceIdAtivo = s.faceIdAtivo ?? true
+            ocultarSaldo = s.ocultarSaldo ?? false
         } else {
             let d = Store.padrao()
             nome = d.0; cpf = d.1; agencia = d.2; conta = d.3
@@ -91,6 +97,7 @@ final class Store: ObservableObject {
             contatos = d.9; cartoes = d.10; caixinhas = d.11
             comprovantes = d.12; cobrancas = d.13; logado = false
             chavesRegistradas = []
+            pin = "1234"; faceIdAtivo = true; ocultarSaldo = false
         }
     }
 
@@ -102,6 +109,9 @@ final class Store: ObservableObject {
         var comprovantes: [Comprovante]; var cobrancas: [Cobranca]
         var chavesRegistradas: [String]?
         var logado: Bool
+        var pin: String?
+        var faceIdAtivo: Bool?
+        var ocultarSaldo: Bool?
     }
 
     private static func padrao() -> (String, String, String, String, Double, Double, Double, String, String, [Contato], [Cartao], [Caixinha], [Comprovante], [Cobranca]) {
@@ -139,7 +149,8 @@ final class Store: ObservableObject {
                          chavePix: chavePix, psp: psp,
                          contatos: contatos, cartoes: cartoes, caixinhas: caixinhas,
                          comprovantes: comprovantes, cobrancas: cobrancas,
-                         chavesRegistradas: chavesRegistradas, logado: logado)
+                         chavesRegistradas: chavesRegistradas, logado: logado,
+                         pin: pin, faceIdAtivo: faceIdAtivo, ocultarSaldo: ocultarSaldo)
         if let data = try? JSONEncoder().encode(s) {
             UserDefaults.standard.set(data, forKey: Store.chavePadrao)
         }
@@ -153,6 +164,7 @@ final class Store: ObservableObject {
         contatos = d.9; cartoes = d.10; caixinhas = d.11
         comprovantes = d.12; cobrancas = d.13
         chavesRegistradas = []
+        pin = "1234"; faceIdAtivo = true; ocultarSaldo = false
         persist()
     }
 
@@ -231,6 +243,13 @@ final class Store: ObservableObject {
         let f = DateFormatter()
         f.locale = Locale(identifier: "pt_BR")
         f.dateFormat = "dd/MM/yyyy"
+        return f
+    }()
+
+    static let dfMesAno: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "pt_BR")
+        f.dateFormat = "dd MMM yyyy, HH:mm"
         return f
     }()
 }

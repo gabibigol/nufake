@@ -17,6 +17,7 @@ enum Nu {
 // MARK: - Cabeçalho roxo (status bar fake do clone)
 
 struct NuHeader: View {
+    @StateObject private var store = Store.shared
     var titulo: String? = nil
     var mostrarVoltar: Bool = false
     var voltar: (() -> Void)? = nil
@@ -38,7 +39,14 @@ struct NuHeader: View {
                     Spacer()
                 }
                 HStack(spacing: 14) {
-                    Image(systemName: "eye")
+                    Button {
+                        store.ocultarSaldo.toggle()
+                        store.persist()
+                    } label: {
+                        Image(systemName: store.ocultarSaldo ? "eye.slash" : "eye")
+                            .font(.system(size: 16))
+                            .foregroundColor(.white)
+                    }
                     Image(systemName: "questionmark.circle")
                     Image(systemName: "person.crop.circle.badge.plus")
                 }
